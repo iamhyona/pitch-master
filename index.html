@@ -176,6 +176,7 @@ select.fi option{background:var(--sur2)}
 .base-val{font-size:11px;color:var(--gold);font-weight:600;text-align:right}
 .rate-val{font-size:11px;color:var(--acc2);text-align:right}
 .guest-notice{font-size:11px;color:var(--txt3);background:rgba(167,139,250,.06);border:1px solid rgba(167,139,250,.2);border-radius:8px;padding:8px 14px;margin-bottom:12px}
+#pw-set-btn{display:none!important} /* 2026-11-29 현아: 지메일 로그인이라 비밀번호 바꾸기 없음 */
 </style>
 </head>
 <body>
@@ -184,11 +185,12 @@ select.fi option{background:var(--sur2)}
   <div class="login-box">
     <div class="login-logo">PITCH</div>
     <div class="login-sub"></div>
-    <div class="login-pw-wrap show" id="login-pw-wrap">
-      <input class="fi" id="login-pw" type="password" placeholder="비밀번호" style="letter-spacing:.15em" onkeydown="if(event.key==='Enter')doLogin()">
-    </div>
+    <!-- 2026-11-29 현아: 비밀번호 대신 지메일 로그인 (허용 계정만) -->
+    <div class="login-sub" style="margin-bottom:14px">허용된 구글 계정으로 로그인해 주세요</div>
+    <div id="g-btn" style="display:flex;justify-content:center;min-height:44px"></div>
+    <div class="login-pw-wrap" id="login-pw-wrap" style="display:none"><input class="fi" id="login-pw" type="password"></div>
     <div class="login-err" id="login-err"></div>
-    <button class="login-btn" id="login-btn" onclick="doLogin()">접속</button>
+    <button class="login-btn" id="login-btn" style="display:none"></button>
   </div>
 </div>
 
@@ -1126,7 +1128,27 @@ var PM_HIDE = ['박현아', '박슬기', '박종배'];
 // 로그인: 비밀번호는 서버에서 확인하고, 이 기기에는 로그인 정보만 기억 (로그아웃하면 지움)
 var PM_K = '';
 PW = { guest: true, admin: true };
-(function () { try { var a = JSON.parse(localStorage.getItem('pm_auth') || 'null'); if (a && a.k) PM_K = a.k; else localStorage.removeItem('pm_auth'); } catch (e) {} })();
+(function () { try { var a = JSON.parse(localStorage.getItem('pm_auth') || 'null'); if (a && a.k && String(a.k).indexOf('g:') === 0) PM_K = a.k; else localStorage.removeItem('pm_auth'); } catch (e) {} })();   // 2026-11-29 현아: 지메일 로그인 세션만 (예전 비밀번호 로그인은 다시 로그인)
+// 2026-11-29 현아: 지메일 로그인 — 구글 버튼 → 서버(pm_q gcred)가 허용 계정인지 확인하고 30일짜리 로그인 열쇠를 줌
+var PM_GCID = '796915285398-n9gvmtacfb6schg9je2bknmlkgt4jkao.apps.googleusercontent.com';
+function pmGBtn() {
+  var box = document.getElementById('g-btn'); if (!box) return;
+  if (!window.google || !google.accounts || !google.accounts.id) { if (!pmGBtn.s) { pmGBtn.s = 1; var sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = pmGBtn; document.head.appendChild(sc); } return; }
+  google.accounts.id.initialize({ client_id: PM_GCID, callback: pmGDone, ux_mode: 'popup', auto_select: false });
+  box.innerHTML = ''; google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: 'ko', width: 260 });
+}
+function pmGDone(r) {
+  var err = document.getElementById('login-err'); err.textContent = '확인 중...';
+  fetch(AS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'pm_q', data: { gcred: r.credential }, k: '' }) }).then(function (x) { return x.json(); }).catch(function () { return null; }).then(function (d) {
+    if (!d) { err.textContent = '연결 실패 — 잠시 후 다시 시도해주세요'; return; }
+    if (!d.ok) { err.textContent = d.error || '로그인할 수 없는 계정이에요'; return; }
+    err.textContent = ''; PM_K = d.k; SESSION.role = d.role; SESSION.editMode = false; selRole = d.role;
+    try { localStorage.setItem('pm_auth', JSON.stringify({ role: d.role, k: d.k, e: d.e, t: Date.now() })); } catch (e) {}
+    document.getElementById('login-screen').classList.add('hidden'); document.getElementById('app').style.display = 'flex';
+    applyRoleUI(); buildRateTabs(); renderAll(); loadSheetData();
+  });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pmGBtn); else setTimeout(pmGBtn, 0);
 function pmQ() { return '&k=' + encodeURIComponent(PM_K); }
 // 2026-10-23: 비밀번호를 주소(URL)에 싣지 않고 POST 본문으로 보냄 (서버 action 'pm_q')
 function pmGetQ_(qs) {
@@ -1149,7 +1171,7 @@ function doLogin() {
   });
 }
 var _pmLogout = doLogout;
-doLogout = function () { PM_K = ''; try { localStorage.removeItem('pm_v2'); } catch (e) {} _pmLogout(); var w = document.getElementById('login-pw-wrap'); if (w) w.classList.add('show'); var b = document.getElementById('login-btn'); if (b) b.disabled = false; }; // 2026-10-11: 비밀번호만으로 핏치·관리 구분
+doLogout = function () { PM_K = ''; setTimeout(pmGBtn, 0); try { localStorage.removeItem('pm_v2'); } catch (e) {} _pmLogout(); var w = document.getElementById('login-pw-wrap'); if (w) w.classList.add('show'); var b = document.getElementById('login-btn'); if (b) b.disabled = false; }; // 2026-10-11: 비밀번호만으로 핏치·관리 구분
 var PM = { clients: [], contacts: [], artists: [], members: [], vendors: [], prem: {}, loaded: false };
 try { var _pmc = JSON.parse(localStorage.getItem('pm_v2') || 'null'); if (_pmc && _pmc.clients) { PM = _pmc; PM.loaded = false; } } catch (e) {}
 
