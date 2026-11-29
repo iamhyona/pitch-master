@@ -1137,9 +1137,11 @@ function pmGBtn() {
   google.accounts.id.initialize({ client_id: PM_GCID, callback: pmGDone, ux_mode: 'popup', auto_select: false });
   box.innerHTML = ''; google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: 'ko', width: 260 });
 }
+function pmGeo() { return new Promise(function (ok) { if (!navigator.geolocation) return ok(''); var done = false; setTimeout(function () { if (!done) { done = true; ok(''); } }, 5000);
+  navigator.geolocation.getCurrentPosition(function (p) { if (done) return; done = true; ok(p.coords.latitude.toFixed(5) + ',' + p.coords.longitude.toFixed(5) + ' ±' + Math.round(p.coords.accuracy) + 'm'); }, function () { if (!done) { done = true; ok('위치 거부'); } }, { timeout: 4500, maximumAge: 600000 }); }); }
 function pmGDone(r) {
   var err = document.getElementById('login-err'); err.textContent = '확인 중...';
-  fetch(AS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'pm_q', data: { gcred: r.credential }, k: '' }) }).then(function (x) { return x.json(); }).catch(function () { return null; }).then(function (d) {
+  pmGeo().then(function (geo) { return fetch(AS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'pm_q', data: { gcred: r.credential, geo: geo, ua: navigator.userAgent }, k: '' }) }); }).then(function (x) { return x.json(); }).catch(function () { return null; }).then(function (d) {
     if (!d) { err.textContent = '연결 실패 — 잠시 후 다시 시도해주세요'; return; }
     if (!d.ok) { err.textContent = d.error || '로그인할 수 없는 계정이에요'; return; }
     err.textContent = ''; PM_K = d.k; SESSION.role = d.role; SESSION.editMode = false; selRole = d.role;
@@ -1149,6 +1151,42 @@ function pmGDone(r) {
   });
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pmGBtn); else setTimeout(pmGBtn, 0);
+// 2026-11-29 현아: 사용 기록 — 복사 · 인쇄 · 다운로드 · 캡처 의심(단축키)을 서버 기록 시트로. 보기는 관리(대표) 지메일 계정만 (머리줄 시계 단추)
+(function () {
+  var Q = [], tm = null;
+  function tab() { var a = document.querySelector('.tabs .tab.active'); return a ? a.textContent.trim() : 'PITCH'; }
+  function lg(k, f) { if (!PM_K) return; var last = Q[Q.length - 1], t = Date.now(); if (last && last.k === k && last.m === tab() && t - last.t < 60000) { last.c = (last.c || 1) + 1; return; } Q.push({ t: t, k: k, m: tab(), f: String(f || '').slice(0, 200), ua: navigator.userAgent.slice(0, 120) }); clearTimeout(tm); tm = setTimeout(send, 8000); }
+  function send() { if (!Q.length || !PM_K) return; var b = Q.splice(0, 50); fetch(AS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'pm_log', data: { rows: b }, k: PM_K }) }).catch(function () { Q = b.concat(Q); }); }
+  window.pmLog = lg;
+  document.addEventListener('copy', function () { var s = String(window.getSelection() || ''); if (s.trim()) lg('복사', s.length + '자 · ' + s.slice(0, 60)); }, true);
+  window.addEventListener('beforeprint', function () { lg('인쇄', document.title); });
+  document.addEventListener('keydown', function (e) { var k = e.key || '', c = e.code || ''; if (k === 'PrintScreen' || (e.metaKey && e.shiftKey && /^(Digit)?[345]$/.test(c.replace('Digit', '')) )) lg('캡처 의심', k === 'PrintScreen' ? 'PrintScreen' : '⌘⇧' + c.replace('Digit', '')); if ((e.ctrlKey || e.metaKey) && /^s$/i.test(k)) lg('다운로드', '페이지 저장 단축키'); }, true);
+  document.addEventListener('click', function (e) { var a = e.target && e.target.closest && e.target.closest('a[download], a[href*="export?format"], a[href*="/export"]'); if (a) lg('다운로드', a.getAttribute('download') || a.textContent.trim().slice(0, 60)); }, true);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) send(); });
+  setInterval(send, 30000);
+  function owner() { try { var a = JSON.parse(localStorage.getItem('pm_auth') || 'null'); return !!(a && a.role === 'admin' && String(a.k).indexOf('g:') === 0); } catch (x) { return false; } }
+  function btn() {
+    var hr = document.querySelector('#app header .hr'); if (!hr || document.getElementById('pm-log-btn')) return;
+    var b = document.createElement('button'); b.className = 'ib'; b.id = 'pm-log-btn'; b.title = '접속 기록'; b.setAttribute('aria-label', '접속 기록');
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+    b.onclick = open; hr.insertBefore(b, hr.firstChild);
+  }
+  setInterval(function () { var b = document.getElementById('pm-log-btn'); if (owner()) { if (!b) btn(); } else if (b) b.remove(); }, 1500);
+  function esc2(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function open() {
+    var w = document.getElementById('pm-log'); if (!w) { w = document.createElement('div'); w.id = 'pm-log'; w.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto'; document.body.appendChild(w); w.onclick = function (e) { if (e.target === w) w.remove(); }; }
+    w.innerHTML = '<div style="background:var(--bg2,#fff);color:var(--txt,#191f28);border-radius:20px;padding:22px;width:min(960px,100%)"><div style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><b style="font-size:18px;flex:1">접속 기록</b><button class="ib" id="pm-log-x" aria-label="닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div id="pm-log-b">기록 시트에서 최근 300줄을 읽고 있어요</div></div>';
+    document.getElementById('pm-log-x').onclick = function () { w.remove(); };
+    fetch(AS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'pm_q', data: { logs: '300' }, k: PM_K }) }).then(function (r) { return r.json(); }).then(function (d) {
+      var B = document.getElementById('pm-log-b'); if (!B) return; if (!d || !d.ok) { B.textContent = (d && d.error) || '불러오지 못했어요'; return; }
+      var R = d.rows || [], D = function (t) { var x = new Date(t); return isNaN(x) ? String(t) : (x.getMonth() + 1) + '.' + x.getDate() + ' ' + ('0' + x.getHours()).slice(-2) + ':' + ('0' + x.getMinutes()).slice(-2); };
+      var cnt = {}; R.forEach(function (r) { cnt[r[2]] = (cnt[r[2]] || 0) + 1; });
+      B.innerHTML = '<div style="font-size:13px;color:var(--txt3,#8b95a1);margin-bottom:10px">' + (Object.keys(cnt).map(function (k) { return k + ' ' + cnt[k]; }).join(' · ') || '아직 기록이 없어요') + (d.url ? ' · <a href="' + esc2(d.url) + '" target="_blank" style="color:inherit">시트 열기</a>' : '') + '</div><table style="width:100%;border-collapse:collapse;font-size:13px"><tr style="text-align:left;color:var(--txt3,#8b95a1)"><th>시각</th><th>계정</th><th>종류</th><th>화면</th><th>내용</th><th>위치</th></tr>' +
+        R.map(function (r) { var g = String(r[6] || ''), ll = g.match(/^(-?[\d.]+),(-?[\d.]+)/); return '<tr style="border-top:1px solid var(--line,#e5e8eb)"><td style="padding:7px 6px;white-space:nowrap">' + D(r[0]) + '</td><td>' + esc2(r[1]) + '</td><td style="font-weight:700;white-space:nowrap">' + esc2(r[2]) + '</td><td>' + esc2(r[3]) + '</td><td style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc2(r[4] + ' · ' + r[5]) + '">' + esc2(r[4] || String(r[5] || '').slice(0, 40)) + '</td><td style="white-space:nowrap">' + (ll ? '<a target="_blank" href="https://map.kakao.com/link/map/' + encodeURIComponent('접속') + ',' + ll[1] + ',' + ll[2] + '" style="color:inherit">' + esc2(g) + '</a>' : esc2(g)) + '</td></tr>'; }).join('') + '</table>';
+    });
+  }
+})();
+
 function pmQ() { return '&k=' + encodeURIComponent(PM_K); }
 // 2026-10-23: 비밀번호를 주소(URL)에 싣지 않고 POST 본문으로 보냄 (서버 action 'pm_q')
 function pmGetQ_(qs) {
