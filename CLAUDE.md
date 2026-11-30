@@ -3,8 +3,10 @@
 이 저장소는 현아 개인 계정 클로드(iamhyona)와 핏치 회사 계정 클로드(pitch@pitchpitch.kr) 두 곳에서 함께 관리합니다.
 
 ## 작업 전
-1. 인수인계 문서를 읽는다: 구글 드라이브 PITCH_DB/[PITCH]PITCH_Master_인수인계
-   https://docs.google.com/document/d/1h1rY4M0jOle21OcLVMeIXL_AHkW6Yfdyod7X2s2V640/edit
+1. 인수인계 문서를 읽는다: PITCH 공유 드라이브 PITCH_DB/[PITCH]PITCH_Master_인수인계 (2026-11-30부터 이 사본이 기준)
+   https://docs.google.com/document/d/1YMM0Y1gHcfXrOLfIpJTaZvxUakjdooqvQdAp0Y6ygQI/edit
+   (예전 iamhyona 원본 1h1rY4M0jOle21OcLVMeIXL_AHkW6Yfdyod7X2s2V640 은 더 이상 고치지 않음)
+   정산 자동화 스크립트(pitch@): [PITCH]PITCH_DB_지급내역·원천징수·FAM동기화_핏치 (프로젝트 1HLmQjCxzq6DqqLzongQaf8zEWUPz8sgBCh8U3l2kMKWS4X-FOOc_Yica)
 2. 문서 맨 아래 '변경 기록'에서 다른 계정이 최근에 바꾼 내용을 확인한다.
 3. 최신본 기준으로 작업한다 (새로 clone 또는 git pull). Apps Script도 편집기에서 다시 읽고 고친다.
 
