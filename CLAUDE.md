@@ -11,7 +11,8 @@
 ## 작업 후
 1. 작게 커밋하고 바로 푸시한다. 커밋 메시지에 어느 계정인지 적는다 (예: [pitch@] 메일 팝업 수정).
 2. 인수인계 문서의 '변경 기록'에 날짜 · 계정 · 내용을 한 줄 추가한다.
-3. Apps Script 웹앱 '새 버전 배포'는 브라우저가 iamhyona@gmail.com으로 로그인된 상태에서만 한다.
+3. Apps Script 웹앱 '새 버전 배포'는 브라우저가 pitch@pitchpitch.kr로 로그인된 상태에서만 한다. (2026-11-30 서버·데이터를 PITCH 공유 드라이브·pitch@ 배포로 전환. 서버 = 공유 드라이브 PITCH_DB/01_마스터/01_거래처마스터에 붙은 스크립트)
+   - 되돌리기: AS_URL을 예전 주소 AKfycbxLa9jGkHXvy6pMzeYs58O3siUf4_n_9w1OMVEM2ERDnyqjtn_I_HlPnl2FlKlIpyVH-A 로 바꾸면 iamhyona 서버로 돌아감(트리거는 CRON_SETUP으로 다시 켜야 함)
 
 ## 기본 원칙
 - 서버 주소는 index.html의 AS_URL 한 곳에서만 정한다.
